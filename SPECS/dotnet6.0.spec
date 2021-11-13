@@ -1,4 +1,4 @@
-%bcond_with bootstrap
+%bcond_without bootstrap
 
 # Avoid provides/requires from private libraries
 %global privlibs             libhostfxr
@@ -60,7 +60,7 @@
 
 Name:           dotnet6.0
 Version:        %{sdk_rpm_version}
-Release:        0.10%{?dist}
+Release:        0.9%{?dist}
 Summary:        .NET Runtime and SDK
 License:        MIT and ASL 2.0 and BSD and LGPLv2+ and CC-BY and CC0 and MS-PL and EPL-1.0 and GPL+ and GPLv2 and ISC and OFL and zlib
 URL:            https://github.com/dotnet/
@@ -452,6 +452,13 @@ pushd src/sdk.*
 %patch1500 -p1
 popd
 
+%if %{without bootstrap}
+%ifnarch x86_64
+mkdir -p artifacts/obj/%{runtime_arch}/Release
+cp artifacts/obj/x64/Release/PackageVersions.props artifacts/obj/%{runtime_arch}/Release/PackageVersions.props
+%endif
+%endif
+
 # Disable package validation which breaks our build, even though we
 # are injecting "blessed" nuget packages produced by Microsoft.
 # There's no need to run validation in RPM packages anyway.
@@ -637,10 +644,6 @@ install -m 0644 artifacts/%{runtime_arch}/Release/Private.SourceBuilt.Artifacts.
 
 
 %changelog
-* Sun Oct 31 2021 Omair Majid <omajid@redhat.com> - 6.0.100-0.10
-- Disable bootstrap
-- Related: RHBZ#2016373
-
 * Sat Oct 30 2021 Omair Majid <omajid@redhat.com> - 6.0.100-0.9
 - Fix msbuild to run on s390x
 - Related: RHBZ#2016373

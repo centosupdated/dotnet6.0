@@ -1,1 +1,3 @@
-SOURCES/dotnet-9e8b04bbff820c93c142f99a507a46b976f5c14c.tar.gz
+SOURCES/dotnet-9e8b04bbff820c93c142f99a507a46b976f5c14c-x64-bootstrap.tar.xz
+SOURCES/dotnet-arm64-prebuilts-2021-10-29.tar.gz
+SOURCES/dotnet-s390x-prebuilts-2021-10-29.tar.gz
