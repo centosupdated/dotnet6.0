@@ -1,4 +1,4 @@
-%bcond_without bootstrap
+%bcond_with bootstrap
 
 # Avoid provides/requires from private libraries
 %global privlibs             libhostfxr
@@ -20,21 +20,21 @@
 # until that's done, disable LTO.  This has to happen before setting the flags below.
 %define _lto_cflags %{nil}
 
-%global host_version 6.0.0-rc.2.21470.23
-%global runtime_version 6.0.0-rc.2.21470.23
-%global aspnetcore_runtime_version 6.0.0-rc.2.21470.37
-%global sdk_version 6.0.100-rc.2.21503.1
-%global templates_version 6.0.0-rc.2.21470.37
+%global host_version 6.0.1
+%global runtime_version 6.0.1
+%global aspnetcore_runtime_version %{runtime_version}
+%global sdk_version 6.0.101
+%global sdk_feature_band_version %(echo %{sdk_version} | sed -e 's|[[:digit:]][[:digit:]]$|00|')
+%global templates_version %{runtime_version}
 #%%global templates_version %%(echo %%{runtime_version} | awk 'BEGIN { FS="."; OFS="." } {print $1, $2, $3+1 }')
 
-%global host_rpm_version 6.0.0
-%global runtime_rpm_version 6.0.0
-%global aspnetcore_runtime_rpm_version %{runtime_rpm_version}
-%global sdk_rpm_version 6.0.0
+%global host_rpm_version %{host_version}
+%global runtime_rpm_version %{runtime_version}
+%global aspnetcore_runtime_rpm_version %{aspnetcore_runtime_version}
+%global sdk_rpm_version %{sdk_version}
 
 # upstream can update releases without revving the SDK version so these don't always match
-#%%global upstream_tag v%%{sdk_version}-SDK
-%global upstream_tag 28be3e9a006d90d8c6e87d4353b77882829df718
+%global upstream_tag v%{sdk_version}-SDK
 
 %if 0%{?fedora} || 0%{?rhel} < 8
 %global use_bundled_libunwind 0
@@ -60,33 +60,37 @@
 
 Name:           dotnet6.0
 Version:        %{sdk_rpm_version}
-Release:        0.6.%{upstream_tag}%{?dist}
+Release:        2%{?dist}
 Summary:        .NET Runtime and SDK
 License:        MIT and ASL 2.0 and BSD and LGPLv2+ and CC-BY and CC0 and MS-PL and EPL-1.0 and GPL+ and GPLv2 and ISC and OFL and zlib
 URL:            https://github.com/dotnet/
 
-# The source is generated on a Fedora box via:
+%if %{with bootstrap}
+# The source is generated on a RHEL box via:
 # ./build-dotnet-tarball --bootstrap %%{upstream_tag}
 Source0:        dotnet-%{upstream_tag}-x64-bootstrap.tar.xz
-Source1:        dotnet-arm64-prebuilts-2021-10-04.tar.gz
-Source2:        dotnet-s390x-prebuilts-2021-10-01.tar.gz
+# Generated via ./build-arm64-bootstrap-tarball
+Source1:        dotnet-arm64-prebuilts-2021-10-29.tar.gz
+# Generated manually, same pattern as the arm64 tarball
+Source2:        dotnet-s390x-prebuilts-2021-10-29.tar.gz
+%else
+# The source is generated on a RHEL box via:
+# ./build-dotnet-tarball %%{upstream_tag}
+Source0:        dotnet-%{upstream_tag}.tar.gz
+%endif
+
 
 Source10:       check-debug-symbols.py
 Source11:       dotnet.sh.in
 
-# Implement cgroup support in mono
-Patch100:       runtime-mono-memfunc-cgroup.patch
-# https://github.com/dotnet/runtime/pull/59422
-Patch101:       runtime-bigendian-ilasm-pdb.patch
-# Workaround bug on s390x
-Patch102:       runtime-no-shared-compilation.patch
 # Fix using lld on RHEL
-Patch103:       runtime-arm64-lld-fix.patch
+Patch100:       runtime-arm64-lld-fix.patch
+#  Mono still has a dependency on (now unbuildable) ILStrip which was removed from CoreCLR: https://github.com/dotnet/runtime/pull/60315
+Patch101:       runtime-mono-remove-ilstrip.patch
 
-# https://github.com/NuGet/NuGet.Client/pull/4254
-Patch200:       nuget-client-use-work-tree-with-git-apply.patch
 # https://github.com/dotnet/command-line-api/pull/1401
 Patch300:       command-line-api-use-work-tree-with-git-apply.patch
+
 # https://github.com/microsoft/vstest/pull/3046
 Patch400:       vstest-use-work-tree-with-git-apply.patch
 
@@ -95,34 +99,38 @@ Patch500:       fsharp-use-work-tree-with-git-apply.patch
 # Disable apphost, needed for s390x
 Patch501:       fsharp-no-apphost.patch
 
-Patch502:       fsharp-no-shared-compilation.patch
-
 # This is the suggestion from https://github.com/dotnet/source-build/pull/2450, applied
 Patch600:       xliff-tasks-use-work-tree-with-git-apply.patch
 
 # Disable apphost, needed for s390x
 Patch700:       arcade-no-apphost.patch
 
+# Named mutex fix for mono, needed for s390x. https://github.com/dotnet/roslyn/pull/57003
+Patch800:       roslyn-57003-mono-named-mutex.patch
 # Disable apphost, needed for s390x
-Patch800:       roslyn-no-apphost.patch
-
-Patch801:       roslyn-no-shared-compilation.patch
+Patch801:       roslyn-no-apphost.patch
 
 # Disable apphost, needed for s390x
 Patch900:       roslyn-analyzers-no-apphost.patch
 
-# Don't fail on netcoreapp2.1 TFMS
-Patch1000:      aspnetcore-dont-check-eol-targets.patch
-Patch1001:      aspnetcore-no-shared-compilation.patch
-Patch1002:      aspnetcore-add-arm64-crossgen-dependencies.patch
-
-Patch1100:      source-build-reference-packages-no-shared-compilation.patch
+# Fix mono-specific runtime crashes running msbuild. CoreCLR does not
+# load types that are not actually used/invoked at runtime, while mono
+# does. System.Configuration and System.Security are missing in
+# source-build builds, which breaks msbuild.
+Patch1000:      msbuild-no-systemsecurity.patch
+Patch1001:      msbuild-no-systemconfiguration.patch
 
 # Disable telemetry by default; make it opt-in
 Patch1500:      sdk-telemetry-optout.patch
+# https://github.com/dotnet/sdk/pull/22373
+Patch1501:      sdk-22373-portablerid.patch
+# https://github.com/dotnet/sdk/pull/23080
+Patch1502:      sdk-23080-userlocal-workload.patch
 
-# Work around roslyn bug: https://github.com/dotnet/source-build/issues/2483
-Patch1501:      sdk-enable-preview.patch
+# https://github.com/dotnet/installer/pull/12516
+Patch1600:      installer-12516-portablerid.patch
+# https://github.com/dotnet/installer/pull/12736
+Patch1601:      installer-12736-no-sudo.patch
 
 
 %if 0%{?fedora} || 0%{?rhel} >= 8
@@ -135,7 +143,6 @@ BuildRequires:  clang
 BuildRequires:  cmake
 BuildRequires:  coreutils
 %if %{without bootstrap}
-BuildRequires:  dotnet-sdk-6.0-build-reference-packages
 BuildRequires:  dotnet-sdk-6.0
 BuildRequires:  dotnet-sdk-6.0-source-built-artifacts
 %endif
@@ -407,12 +414,6 @@ sed -i 's|/usr/share/dotnet|%{_libdir}/dotnet|' src/runtime.*/src/native/corehos
 pushd src/runtime.*
 %patch100 -p1
 %patch101 -p1
-%patch102 -p1
-%patch103 -p1
-popd
-
-pushd src/nuget-client.*
-%patch200 -p1
 popd
 
 pushd src/command-line-api.*
@@ -426,7 +427,6 @@ popd
 pushd src/fsharp.*
 %patch500 -p1
 %patch501 -p1
-%patch502 -p1
 popd
 
 pushd src/xliff-tasks.*
@@ -438,7 +438,7 @@ pushd src/arcade.*
 popd
 
 pushd src/roslyn.*
-%patch800 -p1
+%patch800 -p3
 %patch801 -p1
 popd
 
@@ -446,33 +446,31 @@ pushd src/roslyn-analyzers.*
 %patch900 -p1
 popd
 
-pushd src/aspnetcore.*
+pushd src/msbuild.*
+
+# These are mono-specific fixes. Mono is only used on s390x. Restrict
+# patch to s390x to avoid potential risk in other architectures.
+%ifarch s390x
 %patch1000 -p1
 %patch1001 -p1
-%patch1002 -p1
-popd
+%endif
 
-pushd src/source-build-reference-packages.*
-%patch1100 -p1
 popd
 
 pushd src/sdk.*
 %patch1500 -p1
 %patch1501 -p1
+%patch1502 -p1
 popd
 
-%if %{without bootstrap}
-%ifnarch x86_64
-mkdir -p artifacts/obj/%{runtime_arch}/Release
-cp artifacts/obj/x64/Release/PackageVersions.props artifacts/obj/%{runtime_arch}/Release/PackageVersions.props
-%endif
-%endif
+pushd src/installer.*
+%patch1600 -p1
+%patch1601 -p1
+popd
 
 # Disable package validation which breaks our build, even though we
 # are injecting "blessed" nuget packages produced by Microsoft.
 # There's no need to run validation in RPM packages anyway.
-sed -i -E 's|( /p:BuildDebPackage=false)|\1 /p:EnablePackageValidation=false|' src/runtime.*/eng/SourceBuild.props
-
 sed -i -E 's|( /p:BuildDebPackage=false)|\1 /p:EnablePackageValidation=false|' src/runtime.*/eng/SourceBuild.props
 
 %if ! %{use_bundled_libunwind}
@@ -541,10 +539,15 @@ install -dm 0755 %{buildroot}%{_libdir}/dotnet
 ls artifacts/%{runtime_arch}/Release
 tar xf artifacts/%{runtime_arch}/Release/dotnet-sdk-%{sdk_version}-%{runtime_id}.tar.gz -C %{buildroot}%{_libdir}/dotnet/
 
-# FIXME: no managed symbols in 6.0?
-# Install managed symbols
-#tar xf artifacts/%%{runtime_arch}/Release/runtime/dotnet-runtime-symbols-%%{runtime_version}-%%{runtime_id}.tar.gz \
-#    -C %%{buildroot}/%%{_libdir}/dotnet/shared/Microsoft.NETCore.App/%%{runtime_version}/
+# See https://github.com/dotnet/source-build/issues/2579
+find %{buildroot}%{_libdir}/dotnet/ -iname testhost.x86 -delete
+find %{buildroot}%{_libdir}/dotnet/ -iname vstest.console -delete
+
+# Install managed symbols. Disabled until we find a fix for the build
+# system embedding hardcoded source code paths. More at
+# https://github.com/dotnet/source-build/issues/2623
+# tar xf artifacts/%%{runtime_arch}/Release/runtime/dotnet-runtime-symbols-*%%{runtime_version}*.tar.gz \
+#   -C %%{buildroot}/%%{_libdir}/dotnet/shared/Microsoft.NETCore.App/%%{runtime_version}/
 
 # Fix executable permissions on files
 find %{buildroot}%{_libdir}/dotnet/ -type f -name 'apphost' -exec chmod +x {} \;
@@ -599,6 +602,7 @@ install -m 0644 artifacts/%{runtime_arch}/Release/Private.SourceBuilt.Artifacts.
 
 %check
 %{buildroot}%{_libdir}/dotnet/dotnet --info
+%{buildroot}%{_libdir}/dotnet/dotnet --version
 
 
 %files -n dotnet
@@ -641,8 +645,7 @@ install -m 0644 artifacts/%{runtime_arch}/Release/Private.SourceBuilt.Artifacts.
 %dir %{_libdir}/dotnet/sdk
 %{_libdir}/dotnet/sdk/%{sdk_version}
 %dir %{_libdir}/dotnet/sdk-manifests
-# FIXME hardcoded version?
-%{_libdir}/dotnet/sdk-manifests/6.0.100
+%{_libdir}/dotnet/sdk-manifests/%{sdk_feature_band_version}
 %{_libdir}/dotnet/metadata
 %dir %{_libdir}/dotnet/packs
 
@@ -652,6 +655,30 @@ install -m 0644 artifacts/%{runtime_arch}/Release/Private.SourceBuilt.Artifacts.
 
 
 %changelog
+* Wed Dec 15 2021 Omair Majid <omajid@redhat.com> - 6.0.101-1
+- Fix userlocal workload install
+- Related: RHBZ#2030391
+
+* Wed Dec 08 2021 Omair Majid <omajid@redhat.com> - 6.0.101-1
+- Update to .NET SDK 6.0.101 and Runtime 6.0.1
+- Resolves: RHBZ#2030391
+
+* Sun Oct 31 2021 Omair Majid <omajid@redhat.com> - 6.0.100-0.10
+- Disable bootstrap
+- Related: RHBZ#2016373
+
+* Sat Oct 30 2021 Omair Majid <omajid@redhat.com> - 6.0.100-0.9
+- Fix msbuild to run on s390x
+- Related: RHBZ#2016373
+
+* Thu Oct 28 2021 Omair Majid <omajid@redhat.com> - 6.0.100-0.8
+- Update to .NET SDK 6.0.100 and Runtime 6.0.0
+- Related: RHBZ#2016373
+
+* Wed Oct 27 2021 Adam Kimball <akimball@redhat.com> - 6.0.0-0.7.rc2
+- Update to .NET SDK 6.0.100-rc.2 and Runtime 6.0.0-rc.2
+- Resolves: RHBZ#2016373
+ 
 * Fri Oct 08 2021 Omair Majid <omajid@redhat.com> - 6.0.0-0.6.28be3e9a006d90d8c6e87d4353b77882829df718
 - Enable building on arm64
 - Related: RHBZ#1986017
