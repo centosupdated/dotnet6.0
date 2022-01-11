@@ -20,11 +20,12 @@
 # until that's done, disable LTO.  This has to happen before setting the flags below.
 %define _lto_cflags %{nil}
 
-%global host_version 6.0.0
-%global runtime_version 6.0.0
-%global aspnetcore_runtime_version 6.0.0
-%global sdk_version 6.0.100
-%global templates_version 6.0.0
+%global host_version 6.0.1
+%global runtime_version 6.0.1
+%global aspnetcore_runtime_version %{runtime_version}
+%global sdk_version 6.0.101
+%global sdk_feature_band_version %(echo %{sdk_version} | sed -e 's|[[:digit:]][[:digit:]]$|00|')
+%global templates_version %{runtime_version}
 #%%global templates_version %%(echo %%{runtime_version} | awk 'BEGIN { FS="."; OFS="." } {print $1, $2, $3+1 }')
 
 %global host_rpm_version %{host_version}
@@ -33,8 +34,7 @@
 %global sdk_rpm_version %{sdk_version}
 
 # upstream can update releases without revving the SDK version so these don't always match
-#%%global upstream_tag v%%{sdk_version}-SDK
-%global upstream_tag 9e8b04bbff820c93c142f99a507a46b976f5c14c
+%global upstream_tag v%{sdk_version}-SDK
 
 %if 0%{?fedora} || 0%{?rhel} < 8
 %global use_bundled_libunwind 0
@@ -60,7 +60,7 @@
 
 Name:           dotnet6.0
 Version:        %{sdk_rpm_version}
-Release:        0.10%{?dist}
+Release:        2%{?dist}
 Summary:        .NET Runtime and SDK
 License:        MIT and ASL 2.0 and BSD and LGPLv2+ and CC-BY and CC0 and MS-PL and EPL-1.0 and GPL+ and GPLv2 and ISC and OFL and zlib
 URL:            https://github.com/dotnet/
@@ -122,6 +122,15 @@ Patch1001:      msbuild-no-systemconfiguration.patch
 
 # Disable telemetry by default; make it opt-in
 Patch1500:      sdk-telemetry-optout.patch
+# https://github.com/dotnet/sdk/pull/22373
+Patch1501:      sdk-22373-portablerid.patch
+# https://github.com/dotnet/sdk/pull/23080
+Patch1502:      sdk-23080-userlocal-workload.patch
+
+# https://github.com/dotnet/installer/pull/12516
+Patch1600:      installer-12516-portablerid.patch
+# https://github.com/dotnet/installer/pull/12736
+Patch1601:      installer-12736-no-sudo.patch
 
 
 %if 0%{?fedora} || 0%{?rhel} >= 8
@@ -450,6 +459,13 @@ popd
 
 pushd src/sdk.*
 %patch1500 -p1
+%patch1501 -p1
+%patch1502 -p1
+popd
+
+pushd src/installer.*
+%patch1600 -p1
+%patch1601 -p1
 popd
 
 # Disable package validation which breaks our build, even though we
@@ -527,9 +543,11 @@ tar xf artifacts/%{runtime_arch}/Release/dotnet-sdk-%{sdk_version}-%{runtime_id}
 find %{buildroot}%{_libdir}/dotnet/ -iname testhost.x86 -delete
 find %{buildroot}%{_libdir}/dotnet/ -iname vstest.console -delete
 
-# Install managed symbols
-tar xf artifacts/%{runtime_arch}/Release/runtime/dotnet-runtime-symbols-*%{runtime_version}*.tar.gz \
-    -C %{buildroot}/%{_libdir}/dotnet/shared/Microsoft.NETCore.App/%{runtime_version}/
+# Install managed symbols. Disabled until we find a fix for the build
+# system embedding hardcoded source code paths. More at
+# https://github.com/dotnet/source-build/issues/2623
+# tar xf artifacts/%%{runtime_arch}/Release/runtime/dotnet-runtime-symbols-*%%{runtime_version}*.tar.gz \
+#   -C %%{buildroot}/%%{_libdir}/dotnet/shared/Microsoft.NETCore.App/%%{runtime_version}/
 
 # Fix executable permissions on files
 find %{buildroot}%{_libdir}/dotnet/ -type f -name 'apphost' -exec chmod +x {} \;
@@ -584,6 +602,7 @@ install -m 0644 artifacts/%{runtime_arch}/Release/Private.SourceBuilt.Artifacts.
 
 %check
 %{buildroot}%{_libdir}/dotnet/dotnet --info
+%{buildroot}%{_libdir}/dotnet/dotnet --version
 
 
 %files -n dotnet
@@ -626,8 +645,7 @@ install -m 0644 artifacts/%{runtime_arch}/Release/Private.SourceBuilt.Artifacts.
 %dir %{_libdir}/dotnet/sdk
 %{_libdir}/dotnet/sdk/%{sdk_version}
 %dir %{_libdir}/dotnet/sdk-manifests
-# FIXME hardcoded version?
-%{_libdir}/dotnet/sdk-manifests/6.0.100
+%{_libdir}/dotnet/sdk-manifests/%{sdk_feature_band_version}
 %{_libdir}/dotnet/metadata
 %dir %{_libdir}/dotnet/packs
 
@@ -637,6 +655,14 @@ install -m 0644 artifacts/%{runtime_arch}/Release/Private.SourceBuilt.Artifacts.
 
 
 %changelog
+* Wed Dec 15 2021 Omair Majid <omajid@redhat.com> - 6.0.101-1
+- Fix userlocal workload install
+- Related: RHBZ#2030391
+
+* Wed Dec 08 2021 Omair Majid <omajid@redhat.com> - 6.0.101-1
+- Update to .NET SDK 6.0.101 and Runtime 6.0.1
+- Resolves: RHBZ#2030391
+
 * Sun Oct 31 2021 Omair Majid <omajid@redhat.com> - 6.0.100-0.10
 - Disable bootstrap
 - Related: RHBZ#2016373
