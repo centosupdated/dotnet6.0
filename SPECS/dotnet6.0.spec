@@ -20,11 +20,11 @@
 # until that's done, disable LTO.  This has to happen before setting the flags below.
 %define _lto_cflags %{nil}
 
-%global host_version 6.0.0
-%global runtime_version 6.0.0
-%global aspnetcore_runtime_version 6.0.0
-%global sdk_version 6.0.100
-%global templates_version 6.0.0
+%global host_version 6.0.2
+%global runtime_version 6.0.2
+%global aspnetcore_runtime_version %{runtime_version}
+%global sdk_version 6.0.102
+%global templates_version %{runtime_version}
 #%%global templates_version %%(echo %%{runtime_version} | awk 'BEGIN { FS="."; OFS="." } {print $1, $2, $3+1 }')
 
 %global host_rpm_version %{host_version}
@@ -33,8 +33,7 @@
 %global sdk_rpm_version %{sdk_version}
 
 # upstream can update releases without revving the SDK version so these don't always match
-#%%global upstream_tag v%%{sdk_version}-SDK
-%global upstream_tag 9e8b04bbff820c93c142f99a507a46b976f5c14c
+%global upstream_tag v%{sdk_version}-SDK
 
 %if 0%{?fedora} || 0%{?rhel} < 8
 %global use_bundled_libunwind 0
@@ -60,7 +59,7 @@
 
 Name:           dotnet6.0
 Version:        %{sdk_rpm_version}
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        .NET Runtime and SDK
 License:        MIT and ASL 2.0 and BSD and LGPLv2+ and CC-BY and CC0 and MS-PL and EPL-1.0 and GPL+ and GPLv2 and ISC and OFL and zlib
 URL:            https://github.com/dotnet/
@@ -87,10 +86,6 @@ Source11:       dotnet.sh.in
 Patch100:       runtime-arm64-lld-fix.patch
 #  Mono still has a dependency on (now unbuildable) ILStrip which was removed from CoreCLR: https://github.com/dotnet/runtime/pull/60315
 Patch101:       runtime-mono-remove-ilstrip.patch
-# https://github.com/dotnet/runtime/pull/61442
-Patch102:       runtime-61442-disable-werror.patch
-# https://github.com/dotnet/runtime/pull/62170
-Patch103:       runtime-62170-clang13.patch
 
 # Disable apphost, needed for s390x
 Patch500:       fsharp-no-apphost.patch
@@ -120,8 +115,6 @@ Patch1501:      sdk-22373-portablerid.patch
 
 # https://github.com/dotnet/installer/pull/12516
 Patch1600:      installer-12516-portablerid.patch
-# https://github.com/dotnet/installer/pull/12622
-Patch1601:      installer-12622-fix-runtime-symbols.patch
 
 %if 0%{?fedora} || 0%{?rhel} >= 8
 ExclusiveArch:  aarch64 x86_64 s390x
@@ -401,8 +394,6 @@ sed -i 's|/usr/share/dotnet|%{_libdir}/dotnet|' src/runtime.*/src/native/corehos
 pushd src/runtime.*
 %patch100 -p1
 %patch101 -p1
-%patch102 -p1
-%patch103 -p1
 popd
 
 pushd src/fsharp.*
@@ -442,16 +433,6 @@ pushd src/installer.*
 %patch1600 -p1
 popd
 
-# We need to apply the patch to the already-built tarball's
-# repos/runtime.common.targets, not to the installer's "source" copy.
-%patch1601 -p5
-
-
-# Disable package validation which breaks our build, even though we
-# are injecting "blessed" nuget packages produced by Microsoft.
-# There's no need to run validation in RPM packages anyway.
-# See https://github.com/dotnet/runtime/pull/60881
-sed -i -E 's|( /p:BuildDebPackage=false)|\1 /p:EnablePackageValidation=false|' src/runtime.*/eng/SourceBuild.props
 
 %if ! %{use_bundled_libunwind}
 sed -i -E 's|( /p:BuildDebPackage=false)|\1 --cmakeargs -DCLR_CMAKE_USE_SYSTEM_LIBUNWIND=TRUE|' src/runtime.*/eng/SourceBuild.props
@@ -634,6 +615,11 @@ install -m 0644 artifacts/%{runtime_arch}/Release/Private.SourceBuilt.Artifacts.
 
 
 %changelog
+* Thu Feb 17 2022 Omair Majid <omajid@redhat.com> - 6.0.102-1
+- Update to .NET SDK 6.0.102 and Runtime 6.0.2
+- Resolves: RHBZ#2030390
+- Resolves: RHBZ#2048256
+
 * Fri Dec 10 2021 Omair Majid <omajid@redhat.com> - 6.0.100-1
 - Fix build against clang 13
 - Resolves: RHBZ#2003061
