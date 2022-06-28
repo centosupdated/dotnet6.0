@@ -20,10 +20,10 @@
 # until that's done, disable LTO.  This has to happen before setting the flags below.
 %define _lto_cflags %{nil}
 
-%global host_version 6.0.5
-%global runtime_version 6.0.5
+%global host_version 6.0.6
+%global runtime_version 6.0.6
 %global aspnetcore_runtime_version %{runtime_version}
-%global sdk_version 6.0.105
+%global sdk_version 6.0.106
 %global sdk_feature_band_version %(echo %{sdk_version} | sed -e 's|[[:digit:]][[:digit:]]$|00|')
 %global templates_version %{runtime_version}
 #%%global templates_version %%(echo %%{runtime_version} | awk 'BEGIN { FS="."; OFS="." } {print $1, $2, $3+1 }')
@@ -60,7 +60,7 @@
 
 Name:           dotnet6.0
 Version:        %{sdk_rpm_version}
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        .NET Runtime and SDK
 License:        MIT and ASL 2.0 and BSD and LGPLv2+ and CC-BY and CC0 and MS-PL and EPL-1.0 and GPL+ and GPLv2 and ISC and OFL and zlib
 URL:            https://github.com/dotnet/
@@ -92,6 +92,9 @@ Patch102:       runtime-66594-s390x-debuginfo.patch
 
 # Disable apphost, needed for s390x
 Patch500:       fsharp-no-apphost.patch
+
+# This is the suggestion from https://github.com/dotnet/source-build/pull/2450, applied
+Patch600:       xliff-tasks-use-work-tree-with-git-apply.patch
 
 # Disable apphost, needed for s390x
 Patch700:       arcade-no-apphost.patch
@@ -406,6 +409,10 @@ pushd src/fsharp
 %patch500 -p1
 popd
 
+pushd src/xliff-tasks
+%patch600 -p1
+popd
+
 pushd src/arcade
 %patch700 -p1
 popd
@@ -627,6 +634,10 @@ echo "Testing build results for debug symbols..."
 
 
 %changelog
+* Thu Jun 23 2022 Omair Majid <omajid@redhat.com> - 6.0.106-1
+- Update to .NET SDK 6.0.106 and Runtime 6.0.6
+- Resolves: RHBZ#2093430
+
 * Mon May 16 2022 Omair Majid <omajid@redhat.com> - 6.0.105-1
 - Update to .NET SDK 6.0.105 and Runtime 6.0.5
 - Resolves: RHBZ#2082265
