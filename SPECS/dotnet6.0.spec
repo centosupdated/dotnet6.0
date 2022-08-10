@@ -20,10 +20,10 @@
 # until that's done, disable LTO.  This has to happen before setting the flags below.
 %define _lto_cflags %{nil}
 
-%global host_version 6.0.7
-%global runtime_version 6.0.7
+%global host_version 6.0.8
+%global runtime_version 6.0.8
 %global aspnetcore_runtime_version %{runtime_version}
-%global sdk_version 6.0.107
+%global sdk_version 6.0.108
 %global sdk_feature_band_version %(echo %{sdk_version} | sed -e 's|[[:digit:]][[:digit:]]$|00|')
 %global templates_version %{runtime_version}
 #%%global templates_version %%(echo %%{runtime_version} | awk 'BEGIN { FS="."; OFS="." } {print $1, $2, $3+1 }')
@@ -623,6 +623,10 @@ export COMPlus_LTTng=0
 
 
 %changelog
+* Fri Jul 29 2022 Omair Majid <omajid@redhat.com> - 6.0.108-1
+- Update to .NET SDK 6.0.108 and Runtime 6.0.8
+- Resolves: RHBZ#2112413
+
 * Fri Jul 15 2022 Andrew Slice <andrew.slice@redhat.com> - 6.0.107-1
 - Update to .NET SDK 6.0.107 and Runtime 6.0.7
 - Resolves: RHBZ#2103269
