@@ -60,7 +60,7 @@
 
 Name:           dotnet6.0
 Version:        %{sdk_rpm_version}
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        .NET Runtime and SDK
 License:        MIT and ASL 2.0 and BSD and LGPLv2+ and CC-BY and CC0 and MS-PL and EPL-1.0 and GPL+ and GPLv2 and ISC and OFL and zlib
 URL:            https://github.com/dotnet/
@@ -609,25 +609,25 @@ rm -rf %{buildroot}%{_libdir}/dotnet/packs/NETStandard.Library.Ref/2.1.0
 
 
 %changelog
-* Fri Mar 31 2023 Omair Majid <omajid@redhat.com> - 6.0.116-1
+* Wed Apr 12 2023 Omair Majid <omajid@redhat.com> - 6.0.116-2
 - Update to .NET SDK 6.0.116 and Runtime 6.0.16
-- Resolves: RHBZ#2183583
+- Resolves: RHBZ#2183582
 
-* Thu Mar 02 2023 Omair Majid <omajid@redhat.com> - 6.0.115-1
+* Wed Mar 15 2023 Omair Majid <omajid@redhat.com> - 6.0.115-2
 - Update to .NET SDK 6.0.115 and Runtime 6.0.15
-- Resolves: RHBZ#2174986
+- Resolves: RHBZ#2174981
 
-* Thu Feb 02 2023 Omair Majid <omajid@redhat.com> - 6.0.114-1
+* Thu Feb 16 2023 Omair Majid <omajid@redhat.com> - 6.0.114-2
 - Update to .NET SDK 6.0.114 and Runtime 6.0.14
-- Resolves: RHBZ#2166770
+- Resolves: RHBZ#2166767
 
-* Mon Dec 19 2022 Omair Majid <omajid@redhat.com> - 6.0.113-1
+* Wed Jan 11 2023 Omair Majid <omajid@redhat.com> - 6.0.113-2
 - Update to .NET SDK 6.0.113 and Runtime 6.0.13
-- Resolves: RHBZ#2154459
+- Resolves: RHBZ#2154457
 
-* Fri Dec 02 2022 Omair Majid <omajid@redhat.com> - 6.0.112-1
+* Wed Dec 14 2022 Omair Majid <omajid@redhat.com> - 6.0.112-2
 - Update to .NET SDK 6.0.112 and Runtime 6.0.12
-- Resolves: RHBZ#2150148
+- Resolves: RHBZ#2150146
 
 * Wed Nov 09 2022 Omair Majid <omajid@redhat.com> - 6.0.111-1
 - Update to .NET SDK 6.0.111 and Runtime 6.0.11
